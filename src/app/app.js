@@ -1,7 +1,9 @@
 
 import express from "express";
 import cors from "cors";
+
 import verifyToken from "../middleware/verifyToken.js";
+
 import userRoutes from "../modules/users/user.routes.js";
 import sellerApplicationRoutes from "../modules/sellerApplications/sellerApplication.routes.js";
 import productDetailsRouter from "../modules/products/productDetails.routes.js";
@@ -17,6 +19,10 @@ import publicProductRouter from "../modules/products/publicProduct.routes.js";
 
 const app = express();
 
+// ==========================================
+// Middleware
+// ==========================================
+
 app.use(
   cors({
     origin: "http://localhost:3000",
@@ -24,19 +30,32 @@ app.use(
   })
 );
 
+// JSON request data
 app.use(express.json());
+
+// Form data from SSLCommerz callbacks and IPN
+app.use(express.urlencoded({ extended: true }));
+
+// ==========================================
+// API Routes
+// ==========================================
 
 // Seller Applications
 app.use("/api/seller-applications", sellerApplicationRoutes);
 
+// Public Product Details
 app.use("/api/public/product-details", productDetailsRouter);
+
+// Orders
 app.use("/api/orders", orderRouter);
+
+// Payments
 app.use("/api/payments", paymentRouter);
 
 // Admin Users
 app.use("/api/admin/users", userRoutes);
 
-// Public Products (No login required)
+// Public Products
 app.use("/api/public/products", publicProductRouter);
 
 // Seller Products
@@ -45,11 +64,18 @@ app.use("/api/products", sellerProductRouter);
 // Admin Products
 app.use("/api/admin/products", adminProductRouter);
 
+// ==========================================
+// Root Route
+// ==========================================
+
 app.get("/", (req, res) => {
   res.send("Hello Mr. Jhanson");
 });
 
+// ==========================================
 // Authentication Check
+// ==========================================
+
 app.get("/auth-check", verifyToken, (req, res) => {
   res.status(200).json({
     success: true,
