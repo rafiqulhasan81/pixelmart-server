@@ -36,6 +36,8 @@ const initiatePaymentController = async (req, res) => {
       "Payment gateway configuration is missing.": 500,
       "Please update your name, email and phone number before payment.": 400,
       "Unable to initiate payment with SSLCommerz.": 502,
+      "Invalid order amount.": 400,
+      "Order payment status could not be updated.": 409,
     };
 
     return res.status(knownErrors[error.message] || 500).json({
@@ -55,16 +57,16 @@ const paymentSuccessController = async (req, res) => {
   try {
     const { val_id, tran_id } = req.body;
 
-    const result = await validatePayment(val_id, tran_id);
-
-    if (result.alreadyPaid) {
+    if (!val_id || !tran_id) {
       return res.redirect(
-        `${process.env.FRONTEND_URL}/checkout/payment/success?orderId=${result.orderId}`
+        `${process.env.FRONTEND_URL}/checkout/payment/failed`
       );
     }
 
+    const result = await validatePayment(val_id, tran_id);
+
     return res.redirect(
-      `${process.env.FRONTEND_URL}/checkout/payment/success?orderId=${result.orderId}`
+      `${process.env.FRONTEND_URL}/checkout/payment/success?orderId=${encodeURIComponent(result.orderId)}`
     );
   } catch (error) {
     console.error("Payment Success Validation Error:", error);
@@ -80,11 +82,22 @@ const paymentSuccessController = async (req, res) => {
 // ==========================================
 
 const paymentFailController = async (req, res) => {
-  console.log("SSLCommerz Payment Failed:", req.body);
+  try {
+    console.log("SSLCommerz Payment Failed:", {
+      tran_id: req.body.tran_id,
+      status: req.body.status,
+    });
 
-  return res.redirect(
-    `${process.env.FRONTEND_URL}/checkout/payment/failed`
-  );
+    return res.redirect(
+      `${process.env.FRONTEND_URL}/checkout/payment/failed`
+    );
+  } catch (error) {
+    console.error("Payment Fail Callback Error:", error);
+
+    return res.redirect(
+      `${process.env.FRONTEND_URL}/checkout/payment/failed`
+    );
+  }
 };
 
 // ==========================================
@@ -92,11 +105,22 @@ const paymentFailController = async (req, res) => {
 // ==========================================
 
 const paymentCancelController = async (req, res) => {
-  console.log("SSLCommerz Payment Cancelled:", req.body);
+  try {
+    console.log("SSLCommerz Payment Cancelled:", {
+      tran_id: req.body.tran_id,
+      status: req.body.status,
+    });
 
-  return res.redirect(
-    `${process.env.FRONTEND_URL}/checkout/payment/cancelled`
-  );
+    return res.redirect(
+      `${process.env.FRONTEND_URL}/checkout/payment/cancelled`
+    );
+  } catch (error) {
+    console.error("Payment Cancel Callback Error:", error);
+
+    return res.redirect(
+      `${process.env.FRONTEND_URL}/checkout/payment/cancelled`
+    );
+  }
 };
 
 // ==========================================
@@ -131,6 +155,10 @@ const paymentIPNController = async (req, res) => {
     });
   }
 };
+
+// ==========================================
+// Exports
+// ==========================================
 
 export {
   initiatePaymentController,
