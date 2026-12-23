@@ -2,6 +2,10 @@
 import { ObjectId } from "mongodb";
 import { getDB } from "../../config/database.js";
 
+// ==========================================
+// 1. Initiate SSLCommerz Payment
+// ==========================================
+
 const initiatePayment = async (buyer, orderId) => {
   if (!ObjectId.isValid(orderId)) {
     throw new Error("Invalid order ID.");
@@ -9,10 +13,9 @@ const initiatePayment = async (buyer, orderId) => {
 
   const storeId = process.env.SSLCOMMERZ_STORE_ID;
   const storePassword = process.env.SSLCOMMERZ_STORE_PASSWORD;
-  const frontendUrl = process.env.FRONTEND_URL;
   const backendUrl = process.env.BACKEND_URL;
 
-  if (!storeId || !storePassword || !frontendUrl || !backendUrl) {
+  if (!storeId || !storePassword || !backendUrl) {
     throw new Error("Payment gateway configuration is missing.");
   }
 
@@ -112,4 +115,139 @@ const initiatePayment = async (buyer, orderId) => {
   };
 };
 
-export { initiatePayment };
+// ==========================================
+// 2. Validate SSLCommerz Payment
+// ==========================================
+
+const validatePayment = async (valId, transactionId) => {
+  if (!valId || !transactionId) {
+    throw new Error("Payment validation information is missing.");
+  }
+
+  const storeId = process.env.SSLCOMMERZ_STORE_ID;
+  const storePassword = process.env.SSLCOMMERZ_STORE_PASSWORD;
+
+  if (!storeId || !storePassword) {
+    throw new Error("Payment gateway configuration is missing.");
+  }
+
+  const db = getDB();
+  const ordersCollection = db.collection("orders");
+
+  // Find our original order
+  const order = await ordersCollection.findOne({
+    transactionId,
+  });
+
+  if (!order) {
+    throw new Error("Order not found for this transaction.");
+  }
+
+  // Already paid? Do not process it again.
+  if (order.paymentStatus === "paid") {
+    return {
+      success: true,
+      alreadyPaid: true,
+      orderId: order._id.toString(),
+    };
+  }
+
+  // Ask SSLCommerz to validate the transaction
+  const validationUrl = new URL(
+    "https://sandbox.sslcommerz.com/validator/api/validationserverAPI.php"
+  );
+
+  validationUrl.searchParams.set("val_id", valId);
+  validationUrl.searchParams.set("store_id", storeId);
+  validationUrl.searchParams.set("store_passwd", storePassword);
+  validationUrl.searchParams.set("format", "json");
+  validationUrl.searchParams.set("v", "1");
+
+  const response = await fetch(validationUrl);
+
+  if (!response.ok) {
+    throw new Error("SSLCommerz validation request failed.");
+  }
+
+  const validation = await response.json();
+
+  // Check transaction status
+  if (!["VALID", "VALIDATED"].includes(validation.status)) {
+    throw new Error("SSLCommerz transaction is not valid.");
+  }
+
+  // Check transaction ID
+  if (validation.tran_id !== order.transactionId) {
+    throw new Error("Transaction ID does not match.");
+  }
+
+  // Check amount
+  const expectedAmount = Math.round(Number(order.price) * 100);
+  const receivedAmount = Math.round(Number(validation.amount) * 100);
+
+  if (
+    !Number.isFinite(receivedAmount) ||
+    receivedAmount !== expectedAmount
+  ) {
+    throw new Error("Payment amount does not match.");
+  }
+
+  // Check currency
+  if (validation.currency !== order.currency) {
+    throw new Error("Payment currency does not match.");
+  }
+
+  // High-risk transactions must not be automatically approved.
+  if (String(validation.risk_level) === "1") {
+    await ordersCollection.updateOne(
+      {
+        _id: order._id,
+        paymentStatus: "processing",
+      },
+      {
+        $set: {
+          paymentStatus: "on_hold",
+          validationId: validation.val_id,
+          riskLevel: validation.risk_level,
+          updatedAt: new Date(),
+        },
+      }
+    );
+
+    throw new Error("Payment requires additional security verification.");
+  }
+
+  // Update order only after successful server-side validation
+  const updateResult = await ordersCollection.updateOne(
+    {
+      _id: order._id,
+      paymentStatus: "processing",
+    },
+    {
+      $set: {
+        paymentStatus: "paid",
+        status: "completed",
+        validationId: validation.val_id,
+        bankTransactionId: validation.bank_tran_id || null,
+        cardType: validation.card_type || null,
+        validatedAt: new Date(),
+        updatedAt: new Date(),
+      },
+    }
+  );
+
+  if (updateResult.modifiedCount === 0) {
+    throw new Error("Order payment status could not be updated.");
+  }
+
+  return {
+    success: true,
+    alreadyPaid: false,
+    orderId: order._id.toString(),
+  };
+};
+
+export {
+  initiatePayment,
+  validatePayment,
+};

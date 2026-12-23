@@ -1,5 +1,12 @@
 
-import { initiatePayment } from "./payment.service.js";
+import {
+  initiatePayment,
+  validatePayment,
+} from "./payment.service.js";
+
+// ==========================================
+// 1. Initiate Payment
+// ==========================================
 
 const initiatePaymentController = async (req, res) => {
   try {
@@ -33,9 +40,102 @@ const initiatePaymentController = async (req, res) => {
 
     return res.status(knownErrors[error.message] || 500).json({
       success: false,
-      message: knownErrors[error.message] || "Payment initiation failed.",
+      message: knownErrors[error.message]
+        ? error.message
+        : "Payment initiation failed.",
     });
   }
 };
 
-export { initiatePaymentController };
+// ==========================================
+// 2. Handle Successful Payment
+// ==========================================
+
+const paymentSuccessController = async (req, res) => {
+  try {
+    const { val_id, tran_id } = req.body;
+
+    const result = await validatePayment(val_id, tran_id);
+
+    if (result.alreadyPaid) {
+      return res.redirect(
+        `${process.env.FRONTEND_URL}/checkout/payment/success?orderId=${result.orderId}`
+      );
+    }
+
+    return res.redirect(
+      `${process.env.FRONTEND_URL}/checkout/payment/success?orderId=${result.orderId}`
+    );
+  } catch (error) {
+    console.error("Payment Success Validation Error:", error);
+
+    return res.redirect(
+      `${process.env.FRONTEND_URL}/checkout/payment/failed`
+    );
+  }
+};
+
+// ==========================================
+// 3. Handle Failed Payment
+// ==========================================
+
+const paymentFailController = async (req, res) => {
+  console.log("SSLCommerz Payment Failed:", req.body);
+
+  return res.redirect(
+    `${process.env.FRONTEND_URL}/checkout/payment/failed`
+  );
+};
+
+// ==========================================
+// 4. Handle Cancelled Payment
+// ==========================================
+
+const paymentCancelController = async (req, res) => {
+  console.log("SSLCommerz Payment Cancelled:", req.body);
+
+  return res.redirect(
+    `${process.env.FRONTEND_URL}/checkout/payment/cancelled`
+  );
+};
+
+// ==========================================
+// 5. Handle IPN Notification
+// ==========================================
+
+const paymentIPNController = async (req, res) => {
+  try {
+    const { val_id, tran_id } = req.body;
+
+    if (!val_id || !tran_id) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid IPN notification.",
+      });
+    }
+
+    const result = await validatePayment(val_id, tran_id);
+
+    return res.status(200).json({
+      success: true,
+      message: result.alreadyPaid
+        ? "Payment was already verified."
+        : "Payment verified successfully.",
+    });
+  } catch (error) {
+    console.error("Payment IPN Error:", error);
+
+    return res.status(400).json({
+      success: false,
+      message: "Payment verification failed.",
+    });
+  }
+};
+
+export {
+  initiatePaymentController,
+  paymentSuccessController,
+  paymentFailController,
+  paymentCancelController,
+  paymentIPNController,
+};
