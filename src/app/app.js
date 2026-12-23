@@ -1,69 +1,56 @@
 
-import express from 'express';
-import cors from 'cors';
-import { getDB } from '../config/database.js';
+import express from "express";
+import cors from "cors";
+
+import verifyToken from "../middleware/verifyToken.js";
+
+import userRoutes from "../modules/users/user.routes.js";
+import sellerApplicationRoutes from "../modules/sellerApplications/sellerApplication.routes.js";
+
+import {
+  sellerProductRouter,
+  adminProductRouter,
+} from "../modules/products/product.routes.js";
+
+import publicProductRouter from "../modules/products/publicProduct.routes.js";
 
 const app = express();
 
-// Middleware
 app.use(
   cors({
-    origin: 'http://localhost:3000',
+    origin: "http://localhost:3000",
+    credentials: true,
   })
 );
 
 app.use(express.json());
 
-// Home Route
-app.get('/', (req, res) => {
-  res.send('Hello Mr. Jhanson');
+// Seller Applications
+app.use("/api/seller-applications", sellerApplicationRoutes);
+
+// Admin Users
+app.use("/api/admin/users", userRoutes);
+
+// Public Products (No login required)
+app.use("/api/public/products", publicProductRouter);
+
+// Seller Products
+app.use("/api/products", sellerProductRouter);
+
+// Admin Products
+app.use("/api/admin/products", adminProductRouter);
+
+app.get("/", (req, res) => {
+  res.send("Hello Mr. Jhanson");
 });
 
-// Get All Products
-app.get('/products', async (req, res) => {
-  try {
-    const db = getDB();
-    const productsCollection = db.collection('products');
-
-    const products = await productsCollection.find().toArray();
-
-    res.status(200).json({
-      message: 'Products retrieved successfully',
-      totalProducts: products.length,
-      products,
-    });
-  } catch (error) {
-    console.error('Failed to retrieve products:', error);
-
-    res.status(500).json({
-      message: 'Failed to retrieve products',
-      error: error.message,
-    });
-  }
-});
-
-// Create Product
-app.post('/products', async (req, res) => {
-  try {
-    const productData = req.body;
-
-    const db = getDB();
-    const productsCollection = db.collection('products');
-
-    const result = await productsCollection.insertOne(productData);
-
-    res.status(201).json({
-      message: 'Product created successfully',
-      productId: result.insertedId,
-    });
-  } catch (error) {
-    console.error('Product creation failed:', error);
-
-    res.status(500).json({
-      message: 'Failed to create product',
-      error: error.message,
-    });
-  }
+// Authentication Check
+app.get("/auth-check", verifyToken, (req, res) => {
+  res.status(200).json({
+    success: true,
+    message: "Authentication successful!",
+    user: req.user,
+  });
 });
 
 export default app;

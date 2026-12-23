@@ -2,10 +2,9 @@
 import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
 import { fromNodeHeaders } from "better-auth/node";
-import { MongoClient } from "mongodb";
-import env from "./env.js";
 
-const client = new MongoClient(env.MONGODB_URI);
+import { client } from "./database.js";
+import env from "./env.js";
 
 const db = client.db();
 
