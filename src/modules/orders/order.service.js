@@ -1,0 +1,74 @@
+
+import { ObjectId } from "mongodb";
+import { getDB } from "../../config/database.js";
+
+const createOrder = async (buyer, productId) => {
+  if (!ObjectId.isValid(productId)) {
+    throw new Error("Invalid product ID.");
+  }
+
+  const db = getDB();
+
+  const product = await db.collection("products").findOne({
+    _id: new ObjectId(productId),
+    status: "approved",
+  });
+
+  if (!product) {
+    throw new Error("Product not found or unavailable.");
+  }
+
+  if (product.sellerId === buyer.id) {
+    throw new Error("You cannot purchase your own product.");
+  }
+
+  const existingOrder = await db.collection("orders").findOne({
+    buyerId: buyer.id,
+    productId: product._id.toString(),
+    paymentStatus: "paid",
+  });
+
+  if (existingOrder) {
+    throw new Error("You have already purchased this product.");
+  }
+
+  const price = Number(product.price);
+
+  if (!Number.isFinite(price) || price <= 0) {
+    throw new Error("Invalid product price.");
+  }
+
+  const commission = Number((price * 0.10).toFixed(2));
+  const sellerEarning = Number((price - commission).toFixed(2));
+
+  const newOrder = {
+    buyerId: buyer.id,
+    buyerName: buyer.name,
+    productId: product._id.toString(),
+    productTitle: product.title,
+    sellerId: product.sellerId,
+    sellerName: product.sellerName,
+
+    price,
+    commission,
+    sellerEarning,
+
+    currency: "USD",
+    status: "pending",
+    paymentStatus: "unpaid",
+    paymentMethod: null,
+    transactionId: null,
+
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  };
+
+  const result = await db.collection("orders").insertOne(newOrder);
+
+  return {
+    ...newOrder,
+    _id: result.insertedId,
+  };
+};
+
+export { createOrder };

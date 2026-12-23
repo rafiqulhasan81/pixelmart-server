@@ -1,11 +1,11 @@
 
 import express from "express";
 import cors from "cors";
-
 import verifyToken from "../middleware/verifyToken.js";
-
 import userRoutes from "../modules/users/user.routes.js";
 import sellerApplicationRoutes from "../modules/sellerApplications/sellerApplication.routes.js";
+import productDetailsRouter from "../modules/products/productDetails.routes.js";
+import orderRouter from "../modules/orders/order.routes.js";
 
 import {
   sellerProductRouter,
@@ -27,6 +27,9 @@ app.use(express.json());
 
 // Seller Applications
 app.use("/api/seller-applications", sellerApplicationRoutes);
+
+app.use("/api/public/product-details", productDetailsRouter);
+app.use("/api/orders", orderRouter);
 
 // Admin Users
 app.use("/api/admin/users", userRoutes);
