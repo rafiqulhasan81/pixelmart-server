@@ -6,6 +6,7 @@ import userRoutes from "../modules/users/user.routes.js";
 import sellerApplicationRoutes from "../modules/sellerApplications/sellerApplication.routes.js";
 import productDetailsRouter from "../modules/products/productDetails.routes.js";
 import orderRouter from "../modules/orders/order.routes.js";
+import paymentRouter from "../modules/payments/payment.routes.js";
 
 import {
   sellerProductRouter,
@@ -30,6 +31,7 @@ app.use("/api/seller-applications", sellerApplicationRoutes);
 
 app.use("/api/public/product-details", productDetailsRouter);
 app.use("/api/orders", orderRouter);
+app.use("/api/payments", paymentRouter);
 
 // Admin Users
 app.use("/api/admin/users", userRoutes);
