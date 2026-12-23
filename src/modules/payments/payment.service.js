@@ -93,7 +93,7 @@ const initiatePayment = async (buyer, orderId) => {
     throw new Error("Unable to initiate payment with SSLCommerz.");
   }
 
-  await ordersCollection.updateOne(
+  const updateResult = await ordersCollection.updateOne(
     {
       _id: order._id,
       paymentStatus: "unpaid",
@@ -108,6 +108,10 @@ const initiatePayment = async (buyer, orderId) => {
       },
     }
   );
+
+  if (updateResult.modifiedCount === 0) {
+    throw new Error("Order payment status could not be updated.");
+  }
 
   return {
     gatewayUrl: result.GatewayPageURL,
@@ -134,7 +138,7 @@ const validatePayment = async (valId, transactionId) => {
   const db = getDB();
   const ordersCollection = db.collection("orders");
 
-  // Find our original order
+  // Find the original order
   const order = await ordersCollection.findOne({
     transactionId,
   });
@@ -143,16 +147,28 @@ const validatePayment = async (valId, transactionId) => {
     throw new Error("Order not found for this transaction.");
   }
 
-  // Already paid? Do not process it again.
+  // Already paid: accept only the same validated transaction.
   if (order.paymentStatus === "paid") {
-    return {
-      success: true,
-      alreadyPaid: true,
-      orderId: order._id.toString(),
-    };
+    if (order.validationId === valId) {
+      return {
+        success: true,
+        alreadyPaid: true,
+        orderId: order._id.toString(),
+      };
+    }
+
+    throw new Error("Order has already been paid.");
   }
 
-  // Ask SSLCommerz to validate the transaction
+  // Do not process orders that are not awaiting validation.
+  if (order.paymentStatus !== "processing") {
+    throw new Error("Order is not awaiting payment validation.");
+  }
+
+  // ==========================================
+  // Request Validation from SSLCommerz
+  // ==========================================
+
   const validationUrl = new URL(
     "https://sandbox.sslcommerz.com/validator/api/validationserverAPI.php"
   );
@@ -171,35 +187,53 @@ const validatePayment = async (valId, transactionId) => {
 
   const validation = await response.json();
 
-  // Check transaction status
+  // ==========================================
+  // Verify Transaction Status
+  // ==========================================
+
   if (!["VALID", "VALIDATED"].includes(validation.status)) {
     throw new Error("SSLCommerz transaction is not valid.");
   }
 
-  // Check transaction ID
+  // Verify Validation ID
+  if (String(validation.val_id) !== String(valId)) {
+    throw new Error("Payment validation ID does not match.");
+  }
+
+  // Verify Transaction ID
   if (validation.tran_id !== order.transactionId) {
     throw new Error("Transaction ID does not match.");
   }
 
-  // Check amount
+  // ==========================================
+  // Verify Payment Amount
+  // ==========================================
+
   const expectedAmount = Math.round(Number(order.price) * 100);
   const receivedAmount = Math.round(Number(validation.amount) * 100);
 
   if (
     !Number.isFinite(receivedAmount) ||
+    !Number.isFinite(expectedAmount) ||
     receivedAmount !== expectedAmount
   ) {
     throw new Error("Payment amount does not match.");
   }
 
-  // Check currency
+  // ==========================================
+  // Verify Currency
+  // ==========================================
+
   if (validation.currency !== order.currency) {
     throw new Error("Payment currency does not match.");
   }
 
-  // High-risk transactions must not be automatically approved.
+  // ==========================================
+  // Handle High-Risk Transaction
+  // ==========================================
+
   if (String(validation.risk_level) === "1") {
-    await ordersCollection.updateOne(
+    const holdResult = await ordersCollection.updateOne(
       {
         _id: order._id,
         paymentStatus: "processing",
@@ -214,10 +248,32 @@ const validatePayment = async (valId, transactionId) => {
       }
     );
 
-    throw new Error("Payment requires additional security verification.");
+    if (holdResult.modifiedCount === 0) {
+      const latestOrder = await ordersCollection.findOne({
+        _id: order._id,
+      });
+
+      if (
+        latestOrder?.paymentStatus === "paid" &&
+        latestOrder.validationId === valId
+      ) {
+        return {
+          success: true,
+          alreadyPaid: true,
+          orderId: order._id.toString(),
+        };
+      }
+    }
+
+    throw new Error(
+      "Payment requires additional security verification."
+    );
   }
 
-  // Update order only after successful server-side validation
+  // ==========================================
+  // Update Order After Successful Validation
+  // ==========================================
+
   const updateResult = await ordersCollection.updateOne(
     {
       _id: order._id,
@@ -236,7 +292,26 @@ const validatePayment = async (valId, transactionId) => {
     }
   );
 
+  // ==========================================
+  // Prevent Duplicate Payment Processing
+  // ==========================================
+
   if (updateResult.modifiedCount === 0) {
+    const latestOrder = await ordersCollection.findOne({
+      _id: order._id,
+    });
+
+    if (
+      latestOrder?.paymentStatus === "paid" &&
+      latestOrder.validationId === valId
+    ) {
+      return {
+        success: true,
+        alreadyPaid: true,
+        orderId: order._id.toString(),
+      };
+    }
+
     throw new Error("Order payment status could not be updated.");
   }
 
@@ -246,6 +321,10 @@ const validatePayment = async (valId, transactionId) => {
     orderId: order._id.toString(),
   };
 };
+
+// ==========================================
+// Exports
+// ==========================================
 
 export {
   initiatePayment,
