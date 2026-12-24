@@ -9,14 +9,8 @@ const createError = (message, statusCode = 400) => {
   return error;
 };
 
-// Review তৈরি
-export const createReview = async (buyer, reviewData) => {
-  const { productId, rating, comment } = reviewData;
-
-  if (!ObjectId.isValid(productId)) {
-    throw createError("Invalid product ID");
-  }
-
+// Rating ও Comment Validation
+const validateReview = (rating, comment) => {
   const numericRating = Number(rating);
 
   if (
@@ -27,7 +21,7 @@ export const createReview = async (buyer, reviewData) => {
     throw createError("Rating must be between 1 and 5");
   }
 
-  if (!comment || typeof comment !== "string" || !comment.trim()) {
+  if (typeof comment !== "string" || !comment.trim()) {
     throw createError("Review comment is required");
   }
 
@@ -35,9 +29,25 @@ export const createReview = async (buyer, reviewData) => {
     throw createError("Review comment cannot exceed 1000 characters");
   }
 
+  return {
+    rating: numericRating,
+    comment: comment.trim(),
+  };
+};
+
+// Review তৈরি
+export const createReview = async (buyer, reviewData) => {
+  const { productId, rating, comment } = reviewData;
+
+  if (typeof productId !== "string" || !ObjectId.isValid(productId)) {
+    throw createError("Invalid product ID");
+  }
+
+  const validatedReview = validateReview(rating, comment);
+
   const db = getDB();
 
-  // পণ্য খুঁজে বের করা
+  // Product খুঁজে বের করা
   const product = await db.collection("products").findOne({
     _id: new ObjectId(productId),
     status: "approved",
@@ -47,15 +57,15 @@ export const createReview = async (buyer, reviewData) => {
     throw createError("Product not found or not approved", 404);
   }
 
-  // Seller নিজের পণ্যে Review দিতে পারবে না
-  if (product.sellerId === buyer.id) {
+  // Seller নিজের Product-এ Review দিতে পারবেন না
+  if (String(product.sellerId) === String(buyer.id)) {
     throw createError("You cannot review your own product", 403);
   }
 
   // Buyer পণ্যটি কিনেছেন এবং Payment সম্পন্ন হয়েছে কি না
   const purchasedOrder = await db.collection("orders").findOne({
     buyerId: buyer.id,
-    productId: productId,
+    productId,
     paymentStatus: "paid",
     status: "completed",
   });
@@ -67,10 +77,10 @@ export const createReview = async (buyer, reviewData) => {
     );
   }
 
-  // একই পণ্যে আগে Review দিয়েছেন কি না
+  // আগে Review দিয়েছেন কি না
   const existingReview = await db.collection("reviews").findOne({
     buyerId: buyer.id,
-    productId: productId,
+    productId,
   });
 
   if (existingReview) {
@@ -82,27 +92,36 @@ export const createReview = async (buyer, reviewData) => {
     reviewerName: buyer.name,
     productId,
     productTitle: product.title,
-    sellerId: product.sellerId,
-    rating: numericRating,
-    comment: comment.trim(),
+    sellerId: String(product.sellerId),
+    rating: validatedReview.rating,
+    comment: validatedReview.comment,
     createdAt: new Date(),
     updatedAt: new Date(),
   };
 
-  const result = await db.collection("reviews").insertOne(newReview);
+  try {
+    const result = await db.collection("reviews").insertOne(newReview);
 
-  return {
-    message: "Review submitted successfully",
-    review: {
-      ...newReview,
-      _id: result.insertedId,
-    },
-  };
+    return {
+      message: "Review submitted successfully",
+      review: {
+        ...newReview,
+        _id: result.insertedId,
+      },
+    };
+  } catch (error) {
+    // Unique Index Duplicate Error
+    if (error.code === 11000) {
+      throw createError("You have already reviewed this product", 409);
+    }
+
+    throw error;
+  }
 };
 
-// একটি পণ্যের সব Review দেখা
+// একটি Product-এর সব Review দেখা
 export const getProductReviews = async (productId) => {
-  if (!ObjectId.isValid(productId)) {
+  if (typeof productId !== "string" || !ObjectId.isValid(productId)) {
     throw createError("Invalid product ID");
   }
 
@@ -132,25 +151,10 @@ export const updateReview = async (buyerId, reviewId, reviewData) => {
     throw createError("Invalid review ID");
   }
 
-  const { rating, comment } = reviewData;
-
-  const numericRating = Number(rating);
-
-  if (
-    !Number.isInteger(numericRating) ||
-    numericRating < 1 ||
-    numericRating > 5
-  ) {
-    throw createError("Rating must be between 1 and 5");
-  }
-
-  if (!comment || typeof comment !== "string" || !comment.trim()) {
-    throw createError("Review comment is required");
-  }
-
-  if (comment.trim().length > 1000) {
-    throw createError("Review comment cannot exceed 1000 characters");
-  }
+  const validatedReview = validateReview(
+    reviewData.rating,
+    reviewData.comment
+  );
 
   const db = getDB();
 
@@ -161,18 +165,23 @@ export const updateReview = async (buyerId, reviewId, reviewData) => {
     },
     {
       $set: {
-        rating: numericRating,
-        comment: comment.trim(),
+        rating: validatedReview.rating,
+        comment: validatedReview.comment,
         updatedAt: new Date(),
       },
     }
   );
 
   if (result.matchedCount === 0) {
-    throw createError("Review not found or you are not allowed to update it", 404);
+    throw createError(
+      "Review not found or you are not allowed to update it",
+      404
+    );
   }
 
-  return { message: "Review updated successfully" };
+  return {
+    message: "Review updated successfully",
+  };
 };
 
 // নিজের Review Delete
@@ -189,10 +198,15 @@ export const deleteReview = async (buyerId, reviewId) => {
   });
 
   if (result.deletedCount === 0) {
-    throw createError("Review not found or you are not allowed to delete it", 404);
+    throw createError(
+      "Review not found or you are not allowed to delete it",
+      404
+    );
   }
 
-  return { message: "Review deleted successfully" };
+  return {
+    message: "Review deleted successfully",
+  };
 };
 
 // Admin-এর সব Review দেখা
@@ -222,5 +236,7 @@ export const adminDeleteReview = async (reviewId) => {
     throw createError("Review not found", 404);
   }
 
-  return { message: "Review deleted successfully by admin" };
+  return {
+    message: "Review deleted successfully by admin",
+  };
 };

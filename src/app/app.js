@@ -9,6 +9,7 @@ import sellerApplicationRoutes from "../modules/sellerApplications/sellerApplica
 import productDetailsRouter from "../modules/products/productDetails.routes.js";
 import orderRouter from "../modules/orders/order.routes.js";
 import paymentRouter from "../modules/payments/payment.routes.js";
+import reviewRoutes from "../modules/reviews/review.routes.js";
 
 import {
   sellerProductRouter,
@@ -48,6 +49,8 @@ app.use("/api/public/product-details", productDetailsRouter);
 
 // Orders
 app.use("/api/orders", orderRouter);
+
+app.use("/api/reviews", reviewRoutes);
 
 // Payments
 app.use("/api/payments", paymentRouter);

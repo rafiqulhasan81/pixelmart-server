@@ -1,5 +1,6 @@
-import { MongoClient } from 'mongodb';
-import env from './env.js';
+
+import { MongoClient } from "mongodb";
+import env from "./env.js";
 
 export const client = new MongoClient(env.MONGODB_URI);
 
@@ -11,18 +12,31 @@ const connectDB = async () => {
 
     db = client.db();
 
-    console.log('MongoDB Connected Successfully!');
+    // একই Buyer একই Product-এ একটির বেশি Review দিতে পারবেন না
+    await db.collection("reviews").createIndex(
+      {
+        buyerId: 1,
+        productId: 1,
+      },
+      {
+        unique: true,
+        name: "unique_buyer_product_review",
+      }
+    );
+
+    console.log("MongoDB Connected Successfully!");
+    console.log("Review Unique Index Created Successfully!");
 
     return db;
   } catch (error) {
-    console.error('MongoDB Connection Failed:', error);
+    console.error("MongoDB Connection Failed:", error);
     throw error;
   }
 };
 
 export const getDB = () => {
   if (!db) {
-    throw new Error('Database is not connected!');
+    throw new Error("Database is not connected!");
   }
 
   return db;
