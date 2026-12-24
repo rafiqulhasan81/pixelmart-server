@@ -16,7 +16,16 @@ const getProductDetails = async (productId) => {
     },
     {
       projection: {
-        fileUrl: 0,
+        title: 1,
+        description: 1,
+        price: 1,
+        category: 1,
+        imageUrl: 1,
+        sellerId: 1,
+        sellerName: 1,
+        status: 1,
+        createdAt: 1,
+        updatedAt: 1,
       },
     }
   );
