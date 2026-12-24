@@ -1,6 +1,7 @@
 
 import {
   createOrder,
+  getMyPurchases,
   createSecureDownloadLink,
 } from "./order.service.js";
 
@@ -39,6 +40,26 @@ const createOrderController = async (req, res) => {
       message: knownErrors[error.message]
         ? error.message
         : "Failed to create order.",
+    });
+  }
+};
+
+// Get Buyer's Purchase History
+const getMyPurchasesController = async (req, res) => {
+  try {
+    const purchases = await getMyPurchases(req.user.id);
+
+    return res.status(200).json({
+      success: true,
+      message: "Purchase history retrieved successfully.",
+      purchases,
+    });
+  } catch (error) {
+    console.error("Get Purchase History Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to retrieve purchase history.",
     });
   }
 };
@@ -86,5 +107,6 @@ const downloadOrderController = async (req, res) => {
 
 export {
   createOrderController,
+  getMyPurchasesController,
   downloadOrderController,
 };
