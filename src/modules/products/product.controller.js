@@ -1,7 +1,5 @@
 
 import { ObjectId } from "mongodb";
-import { uploadProductFile } from "./productFile.service.js";
-
 import {
   createProduct,
   getSellerProducts,
@@ -12,40 +10,132 @@ import {
   rejectProduct,
 } from "./product.service.js";
 
+import { uploadProductFile } from "./productFile.service.js";
+
 // ==========================================
-// SELLER CONTROLLERS
+// VALIDATION HELPERS
+// ==========================================
+
+const isValidStringArray = (value) => {
+  return (
+    Array.isArray(value) &&
+    value.every((item) => typeof item === "string")
+  );
+};
+
+// ==========================================
+// SELLER PRODUCT CONTROLLERS
 // ==========================================
 
 // Create Product
 const createProductController = async (req, res) => {
   try {
-    const { title, description, price, category, imageUrl, fileUrl } =
-      req.body;
+    const {
+      title,
+      description,
+      shortDescription,
+      fullDescription,
+      price,
+      discountPrice,
+      category,
+      imageUrl,
+      previewImages,
+      previewUrl,
+      features,
+      tags,
+      fileUrl,
+      fileType,
+      fileSize,
+    } = req.body;
+
+    const numericPrice = Number(price);
+
+    const numericDiscountPrice =
+      discountPrice !== undefined &&
+      discountPrice !== null &&
+      discountPrice !== ""
+        ? Number(discountPrice)
+        : null;
+
+    const finalDescription =
+      fullDescription || description;
 
     if (
       typeof title !== "string" ||
       !title.trim() ||
-      typeof description !== "string" ||
-      !description.trim() ||
       typeof category !== "string" ||
       !category.trim() ||
-      price === undefined ||
-      !Number.isFinite(price) ||
-      price <= 0
+      typeof finalDescription !== "string" ||
+      !finalDescription.trim() ||
+      !Number.isFinite(numericPrice) ||
+      numericPrice <= 0
     ) {
       return res.status(400).json({
         success: false,
-        message: "Valid title, description, category and price are required.",
+        message: "Please provide valid product information.",
+      });
+    }
+
+    if (
+      numericDiscountPrice !== null &&
+      (
+        !Number.isFinite(numericDiscountPrice) ||
+        numericDiscountPrice < 0 ||
+        numericDiscountPrice > numericPrice
+      )
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide a valid discount price.",
+      });
+    }
+
+    if (
+      previewImages !== undefined &&
+      !isValidStringArray(previewImages)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Preview images must be a list of image URLs.",
+      });
+    }
+
+    if (
+      features !== undefined &&
+      !isValidStringArray(features)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Features must be a list of text values.",
+      });
+    }
+
+    if (
+      tags !== undefined &&
+      !isValidStringArray(tags)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Tags must be a list of text values.",
       });
     }
 
     const product = await createProduct(req.user, {
       title,
-      description,
-      price,
+      description: description || finalDescription,
+      shortDescription,
+      fullDescription: finalDescription,
+      price: numericPrice,
+      discountPrice: numericDiscountPrice,
       category,
       imageUrl,
+      previewImages,
+      previewUrl,
+      features,
+      tags,
       fileUrl,
+      fileType,
+      fileSize,
     });
 
     return res.status(201).json({
@@ -58,19 +148,18 @@ const createProductController = async (req, res) => {
 
     return res.status(500).json({
       success: false,
-      message: "Failed to create product.",
+      message: error.message || "Failed to create product.",
     });
   }
 };
 
-// Get Seller's Products
+// Get Seller Products
 const getSellerProductsController = async (req, res) => {
   try {
     const products = await getSellerProducts(req.user.id);
 
     return res.status(200).json({
       success: true,
-      totalProducts: products.length,
       products,
     });
   } catch (error) {
@@ -78,7 +167,7 @@ const getSellerProductsController = async (req, res) => {
 
     return res.status(500).json({
       success: false,
-      message: "Failed to retrieve seller products.",
+      message: "Failed to fetch seller products.",
     });
   }
 };
@@ -95,20 +184,147 @@ const updateProductController = async (req, res) => {
       });
     }
 
+    const {
+      title,
+      description,
+      shortDescription,
+      fullDescription,
+      price,
+      discountPrice,
+      category,
+      imageUrl,
+      previewImages,
+      previewUrl,
+      features,
+      tags,
+    } = req.body;
+
+    const updateData = {};
+
+    const textFields = {
+      title,
+      description,
+      shortDescription,
+      fullDescription,
+      category,
+      imageUrl,
+      previewUrl,
+    };
+
+    for (const [field, value] of Object.entries(textFields)) {
+      if (value !== undefined) {
+        if (typeof value !== "string") {
+          return res.status(400).json({
+            success: false,
+            message: `${field} must be text.`,
+          });
+        }
+
+        if (
+          ["title", "description", "category"].includes(field) &&
+          !value.trim()
+        ) {
+          return res.status(400).json({
+            success: false,
+            message: `${field} cannot be empty.`,
+          });
+        }
+
+        updateData[field] = value.trim();
+      }
+    }
+
+    if (price !== undefined) {
+      const numericPrice = Number(price);
+
+      if (
+        price === null ||
+        price === "" ||
+        !Number.isFinite(numericPrice) ||
+        numericPrice <= 0
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Price must be a valid number greater than zero.",
+        });
+      }
+
+      updateData.price = numericPrice;
+    }
+
+    if (discountPrice !== undefined) {
+      if (discountPrice === null || discountPrice === "") {
+        updateData.discountPrice = null;
+      } else {
+        const numericDiscountPrice = Number(discountPrice);
+
+        if (
+          !Number.isFinite(numericDiscountPrice) ||
+          numericDiscountPrice < 0
+        ) {
+          return res.status(400).json({
+            success: false,
+            message: "Please provide a valid discount price.",
+          });
+        }
+
+        updateData.discountPrice = numericDiscountPrice;
+      }
+    }
+
     if (
-      req.body.price !== undefined &&
-      (!Number.isFinite(req.body.price) || req.body.price <= 0)
+      previewImages !== undefined &&
+      !isValidStringArray(previewImages)
     ) {
       return res.status(400).json({
         success: false,
-        message: "Price must be a valid positive number.",
+        message: "Preview images must be a list of image URLs.",
+      });
+    }
+
+    if (previewImages !== undefined) {
+      updateData.previewImages = previewImages;
+    }
+
+    if (
+      features !== undefined &&
+      !isValidStringArray(features)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Features must be a list of text values.",
+      });
+    }
+
+    if (features !== undefined) {
+      updateData.features = features;
+    }
+
+    if (
+      tags !== undefined &&
+      !isValidStringArray(tags)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Tags must be a list of text values.",
+      });
+    }
+
+    if (tags !== undefined) {
+      updateData.tags = tags;
+    }
+
+    if (Object.keys(updateData).length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: "No valid product information provided.",
       });
     }
 
     const product = await updateProduct(
       new ObjectId(productId),
       req.user.id,
-      req.body
+      updateData
     );
 
     return res.status(200).json({
@@ -126,9 +342,19 @@ const updateProductController = async (req, res) => {
       });
     }
 
+    if (
+      error.message.includes("price") ||
+      error.message.includes("Price")
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: error.message,
+      });
+    }
+
     return res.status(500).json({
       success: false,
-      message: "Failed to update product.",
+      message: error.message || "Failed to update product.",
     });
   }
 };
@@ -157,6 +383,13 @@ const deleteProductController = async (req, res) => {
   } catch (error) {
     console.error("Delete Product Error:", error);
 
+    if (error.statusCode === 409) {
+      return res.status(409).json({
+        success: false,
+        message: error.message,
+      });
+    }
+
     if (error.message.includes("not found")) {
       return res.status(404).json({
         success: false,
@@ -166,13 +399,13 @@ const deleteProductController = async (req, res) => {
 
     return res.status(500).json({
       success: false,
-      message: "Failed to delete product.",
+      message: error.message || "Failed to delete product.",
     });
   }
 };
 
 // ==========================================
-// ADMIN CONTROLLERS
+// ADMIN PRODUCT CONTROLLERS
 // ==========================================
 
 // Get All Products
@@ -182,7 +415,6 @@ const getAllProductsForAdminController = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      totalProducts: products.length,
       products,
     });
   } catch (error) {
@@ -190,7 +422,7 @@ const getAllProductsForAdminController = async (req, res) => {
 
     return res.status(500).json({
       success: false,
-      message: "Failed to retrieve products.",
+      message: "Failed to fetch products.",
     });
   }
 };
@@ -267,16 +499,22 @@ const rejectProductController = async (req, res) => {
   }
 };
 
-// Upload Digital Product File
-
+// Upload Product File
 const uploadProductFileController = async (req, res) => {
   try {
     const { productId } = req.params;
 
+    if (!ObjectId.isValid(productId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid product ID.",
+      });
+    }
+
     if (!req.file) {
       return res.status(400).json({
         success: false,
-        message: "Please select a product file.",
+        message: "Please select a file to upload.",
       });
     }
 
@@ -288,24 +526,22 @@ const uploadProductFileController = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      message: "Product file uploaded successfully.",
-      data: result,
+      message: "Product file uploaded successfully. Waiting for Admin approval.",
+      result,
     });
   } catch (error) {
     console.error("Upload Product File Error:", error);
 
-    return res.status(400).json({
+    return res.status(500).json({
       success: false,
       message: error.message || "Failed to upload product file.",
     });
   }
 };
 
-
 // ==========================================
 // EXPORT CONTROLLERS
 // ==========================================
-
 
 export {
   createProductController,
@@ -317,4 +553,3 @@ export {
   rejectProductController,
   uploadProductFileController,
 };
-

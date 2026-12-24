@@ -23,14 +23,23 @@ const uploadProductFile = async (file, sellerId, productId) => {
 
   const extension = path.extname(file.originalname).toLowerCase();
 
-  const allowedExtensions = [".pdf", ".zip", ".docx", ".psd"];
+  const allowedFileTypes = {
+    ".pdf": "pdf",
+    ".zip": "zip",
+    ".docx": "docx",
+    ".psd": "psd",
+  };
 
-  if (!allowedExtensions.includes(extension)) {
+  if (!allowedFileTypes[extension]) {
     throw new Error("Unsupported file format.");
   }
 
   if (file.size > 50 * 1024 * 1024) {
     throw new Error("File size cannot exceed 50 MB.");
+  }
+
+  if (file.size <= 0) {
+    throw new Error("Uploaded file is empty.");
   }
 
   // 2. Validate Supabase configuration
@@ -39,12 +48,10 @@ const uploadProductFile = async (file, sellerId, productId) => {
     !env.SUPABASE_SECRET_KEY ||
     !env.SUPABASE_BUCKET_NAME
   ) {
-    console.error("Supabase configuration is incomplete.");
-
     throw new Error("Supabase storage configuration is missing.");
   }
 
-  // 3. Find the seller's own product
+  // 3. Find seller's own product
   const db = getDB();
   const productsCollection = db.collection("products");
 
@@ -59,24 +66,13 @@ const uploadProductFile = async (file, sellerId, productId) => {
     );
   }
 
-  // 4. Create a unique private storage path
+  // 4. Create unique private storage path
   const fileName = `${randomUUID()}${extension}`;
   const storagePath = `${sellerId}/${productId}/${fileName}`;
 
-  console.log("========== SUPABASE UPLOAD DEBUG ==========");
-  console.log("Supabase URL configured:", Boolean(env.SUPABASE_URL));
-  console.log("Secret Key configured:", Boolean(env.SUPABASE_SECRET_KEY));
-  console.log("Bucket Name:", env.SUPABASE_BUCKET_NAME);
-  console.log("Storage Path:", storagePath);
-  console.log("Seller ID:", sellerId);
-  console.log("Product ID:", productId);
-  console.log("Original File:", file.originalname);
-  console.log("File Size:", file.size);
-  console.log("MIME Type:", file.mimetype);
+  const fileType = allowedFileTypes[extension];
 
-  // 5. Upload file to Supabase Private Storage
-  let uploadData;
-
+  // 5. Upload to Supabase Private Storage
   try {
     const { data, error } = await supabase.storage
       .from(env.SUPABASE_BUCKET_NAME)
@@ -86,33 +82,21 @@ const uploadProductFile = async (file, sellerId, productId) => {
       });
 
     if (error) {
-      console.error("SUPABASE ACTUAL ERROR:", {
-        message: error.message,
-        name: error.name,
-        statusCode: error.statusCode,
-        error: error.error,
-      });
-
-      throw new Error(
-        error.message || "Supabase upload failed."
-      );
+      console.error("Supabase Upload Error:", error);
+      throw new Error(error.message || "Supabase upload failed.");
     }
 
-    uploadData = data;
-
-    console.log("SUPABASE UPLOAD SUCCESS:", uploadData);
+    console.log("Supabase Upload Successful:", data);
   } catch (error) {
-    console.error("SUPABASE UPLOAD FAILED:", error);
-
-    throw new Error(
-      error.message || "Failed to upload product file."
-    );
+    console.error("Product File Upload Failed:", error);
+    throw error;
   }
 
   // 6. Prepare file metadata
   const fileMetadata = {
     fileStoragePath: storagePath,
     originalFileName: path.basename(file.originalname),
+    fileType,
     fileSize: file.size,
     mimeType: file.mimetype,
     fileUploadedAt: new Date(),
@@ -129,6 +113,7 @@ const uploadProductFile = async (file, sellerId, productId) => {
         $set: {
           ...fileMetadata,
           status: "pending",
+          rejectionReason: "",
           updatedAt: new Date(),
         },
       }
@@ -172,11 +157,11 @@ const uploadProductFile = async (file, sellerId, productId) => {
   }
 
   console.log("PRODUCT FILE SAVED SUCCESSFULLY");
-  console.log("==========================================");
 
   // 9. Return safe metadata only
   return {
     originalFileName: fileMetadata.originalFileName,
+    fileType: fileMetadata.fileType,
     fileSize: fileMetadata.fileSize,
     mimeType: fileMetadata.mimeType,
     fileUploadedAt: fileMetadata.fileUploadedAt,
