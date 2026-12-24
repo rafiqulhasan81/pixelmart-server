@@ -1,5 +1,6 @@
 
 import { ObjectId } from "mongodb";
+import { uploadProductFile } from "./productFile.service.js";
 
 import {
   createProduct,
@@ -266,9 +267,45 @@ const rejectProductController = async (req, res) => {
   }
 };
 
+// Upload Digital Product File
+
+const uploadProductFileController = async (req, res) => {
+  try {
+    const { productId } = req.params;
+
+    if (!req.file) {
+      return res.status(400).json({
+        success: false,
+        message: "Please select a product file.",
+      });
+    }
+
+    const result = await uploadProductFile(
+      req.file,
+      req.user.id,
+      productId
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: "Product file uploaded successfully.",
+      data: result,
+    });
+  } catch (error) {
+    console.error("Upload Product File Error:", error);
+
+    return res.status(400).json({
+      success: false,
+      message: error.message || "Failed to upload product file.",
+    });
+  }
+};
+
+
 // ==========================================
 // EXPORT CONTROLLERS
 // ==========================================
+
 
 export {
   createProductController,
@@ -278,4 +315,6 @@ export {
   getAllProductsForAdminController,
   approveProductController,
   rejectProductController,
+  uploadProductFileController,
 };
+

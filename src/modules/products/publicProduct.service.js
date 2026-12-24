@@ -80,13 +80,24 @@ const getPublicProducts = async (queryParams = {}) => {
   const totalPages = Math.ceil(totalProducts / limit);
   const skip = (page - 1) * limit;
 
-  // Fetch products
+  // Fetch only public product fields
   const products = await productsCollection
     .find(filter)
     .sort(sortOption)
     .skip(skip)
     .limit(limit)
-    .project({ fileUrl: 0 })
+    .project({
+      title: 1,
+      description: 1,
+      price: 1,
+      category: 1,
+      imageUrl: 1,
+      sellerId: 1,
+      sellerName: 1,
+      status: 1,
+      createdAt: 1,
+      updatedAt: 1,
+    })
     .toArray();
 
   return {

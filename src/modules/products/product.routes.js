@@ -4,6 +4,7 @@ import { Router } from "express";
 import verifyToken from "../../middleware/verifyToken.js";
 import verifySeller from "../../middleware/verifySeller.js";
 import verifyAdmin from "../../middleware/verifyAdmin.js";
+import uploadProductFile from "../../middleware/uploadProductFile.js";
 
 import {
   createProductController,
@@ -13,44 +14,57 @@ import {
   getAllProductsForAdminController,
   approveProductController,
   rejectProductController,
+  uploadProductFileController,
 } from "./product.controller.js";
 
-// ==========================================
-// SELLER ROUTES
-// ==========================================
-
+// Seller Routes
 const sellerProductRouter = Router();
 
 sellerProductRouter.use(verifyToken, verifySeller);
 
-// Create Product
 sellerProductRouter.post("/", createProductController);
 
-// Get Seller's Own Products
-sellerProductRouter.get("/my-products", getSellerProductsController);
+sellerProductRouter.get(
+  "/my-products",
+  getSellerProductsController
+);
 
-// Update Product
-sellerProductRouter.patch("/:productId", updateProductController);
+// Upload file for a specific product
+sellerProductRouter.post(
+  "/:productId/upload-file",
+  uploadProductFile.single("file"),
+  uploadProductFileController
+);
 
-// Delete Product
-sellerProductRouter.delete("/:productId", deleteProductController);
+sellerProductRouter.patch(
+  "/:productId",
+  updateProductController
+);
 
-// ==========================================
-// ADMIN ROUTES
-// ==========================================
+sellerProductRouter.delete(
+  "/:productId",
+  deleteProductController
+);
 
+// Admin Routes
 const adminProductRouter = Router();
 
 adminProductRouter.use(verifyToken, verifyAdmin);
 
-// Get All Products
-adminProductRouter.get("/", getAllProductsForAdminController);
+adminProductRouter.get(
+  "/",
+  getAllProductsForAdminController
+);
 
-// Approve Product
-adminProductRouter.patch("/:productId/approve", approveProductController);
+adminProductRouter.patch(
+  "/:productId/approve",
+  approveProductController
+);
 
-// Reject Product
-adminProductRouter.patch("/:productId/reject", rejectProductController);
+adminProductRouter.patch(
+  "/:productId/reject",
+  rejectProductController
+);
 
 export {
   sellerProductRouter,
