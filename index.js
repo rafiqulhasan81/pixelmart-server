@@ -1,3 +1,8 @@
+
+import app from "./src/app.js";
+
+export default app;
+
 // import express from 'express';
 // import env from './src/config/env.js';
 
