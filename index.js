@@ -1,28 +1,15 @@
 
-import app from "./src/app/app.js";
+import express from "express";
+import pixelMartApp from "./src/app/app.js";
 import connectDB from "./src/config/database.js";
 
-let dbConnectionPromise;
+// Connect MongoDB before serving requests
+await connectDB();
 
-const handler = async (req, res) => {
-  try {
-    if (!dbConnectionPromise) {
-      dbConnectionPromise = connectDB();
-    }
+// Create Express application
+const app = express();
 
-    await dbConnectionPromise;
+// Mount the complete PixelMart application
+app.use(pixelMartApp);
 
-    return app(req, res);
-  } catch (error) {
-    dbConnectionPromise = null;
-
-    console.error("Backend initialization failed:", error);
-
-    return res.status(500).json({
-      success: false,
-      message: "Internal Server Error",
-    });
-  }
-};
-
-export default handler;
+export default app;
