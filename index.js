@@ -1,33 +1,28 @@
 
+import app from "./src/app/app.js";
+import connectDB from "./src/config/database.js";
 
-import express from 'express';
-import env from './src/config/env.js';
+let dbConnectionPromise;
 
-const app = express();
-const PORT = env.PORT;
+const handler = async (req, res) => {
+  try {
+    if (!dbConnectionPromise) {
+      dbConnectionPromise = connectDB();
+    }
 
-// Middleware
-app.use(express.json());
+    await dbConnectionPromise;
 
-// Home Route
-app.get('/', (req, res) => {
-  res.send('Hello Mr. Jhanson');
-});
+    return app(req, res);
+  } catch (error) {
+    dbConnectionPromise = null;
 
-app.get('/products', (req, res) => {
-  res.send('Welcome to PixelMart Products API');
-});
+    console.error("Backend initialization failed:", error);
 
-app.post('/products', (req, res) => {
-  const productData = req.body;
+    return res.status(500).json({
+      success: false,
+      message: "Internal Server Error",
+    });
+  }
+};
 
-  res.status(201).json({
-    message: 'Product received successfully',
-    product: productData,
-  });
-});
-
-// Server
-app.listen(PORT, () => {
-  console.log(`Server is running on port ${PORT}`);
-});
+export default handler;
