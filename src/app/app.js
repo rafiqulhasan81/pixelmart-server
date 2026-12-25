@@ -10,6 +10,7 @@ import productDetailsRouter from "../modules/products/productDetails.routes.js";
 import orderRouter from "../modules/orders/order.routes.js";
 import paymentRouter from "../modules/payments/payment.routes.js";
 import reviewRoutes from "../modules/reviews/review.routes.js";
+import adminOrderRouter from "../modules/orders/adminOrder.routes.js";
 
 import {
   sellerProductRouter,
@@ -49,8 +50,9 @@ app.use("/api/public/product-details", productDetailsRouter);
 
 // Orders
 app.use("/api/orders", orderRouter);
-
 app.use("/api/reviews", reviewRoutes);
+// Admin Orders
+app.use("/api/admin/orders", adminOrderRouter);
 
 // Payments
 app.use("/api/payments", paymentRouter);
