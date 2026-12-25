@@ -13,6 +13,7 @@ const env = {
   SUPABASE_URL: process.env.SUPABASE_URL,
   SUPABASE_SECRET_KEY: process.env.SUPABASE_SECRET_KEY,
   SUPABASE_BUCKET_NAME: process.env.SUPABASE_BUCKET_NAME,
+  SUPABASE_IMAGE_BUCKET_NAME: process.env.SUPABASE_IMAGE_BUCKET_NAME,
 };
 
 export default env;

@@ -240,3 +240,26 @@ export const adminDeleteReview = async (reviewId) => {
     message: "Review deleted successfully by admin",
   };
 };
+
+// Home Page-এর জন্য সর্বশেষ ৪টি Public Review
+export const getFeaturedReviews = async () => {
+  const db = getDB();
+
+  return db
+    .collection("reviews")
+    .find(
+      {},
+      {
+        projection: {
+          reviewerName: 1,
+          productTitle: 1,
+          rating: 1,
+          comment: 1,
+          createdAt: 1,
+        },
+      }
+    )
+    .sort({ createdAt: -1 })
+    .limit(4)
+    .toArray();
+};

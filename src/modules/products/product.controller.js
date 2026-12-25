@@ -1,5 +1,6 @@
 
 import { ObjectId } from "mongodb";
+
 import {
   createProduct,
   getSellerProducts,
@@ -11,6 +12,7 @@ import {
 } from "./product.service.js";
 
 import { uploadProductFile } from "./productFile.service.js";
+import { uploadProductImages } from "./productImage.service.js";
 
 // ==========================================
 // VALIDATION HELPERS
@@ -499,6 +501,77 @@ const rejectProductController = async (req, res) => {
   }
 };
 
+// ==========================================
+// IMAGE UPLOAD CONTROLLER
+// ==========================================
+
+// Upload Product Images
+const uploadProductImagesController = async (req, res) => {
+  try {
+    const { productId } = req.params;
+
+    if (!ObjectId.isValid(productId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid product ID.",
+      });
+    }
+
+    if (!req.files || req.files.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Please select product images to upload.",
+      });
+    }
+
+    const result = await uploadProductImages(
+      req.files,
+      req.user.id,
+      productId
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: "Product images uploaded successfully.",
+      result,
+    });
+  } catch (error) {
+    console.error("Upload Product Images Error:", error);
+
+    const errorMessage =
+      error.message || "Failed to upload product images.";
+
+    if (errorMessage.includes("not found")) {
+      return res.status(404).json({
+        success: false,
+        message: errorMessage,
+      });
+    }
+
+    const validationErrors = [
+      "required",
+      "Invalid",
+      "maximum",
+      "Unsupported",
+      "MIME",
+      "size",
+    ];
+
+    const isValidationError = validationErrors.some((message) =>
+      errorMessage.includes(message)
+    );
+
+    return res.status(isValidationError ? 400 : 500).json({
+      success: false,
+      message: errorMessage,
+    });
+  }
+};
+
+// ==========================================
+// DIGITAL FILE UPLOAD CONTROLLER
+// ==========================================
+
 // Upload Product File
 const uploadProductFileController = async (req, res) => {
   try {
@@ -552,4 +625,5 @@ export {
   approveProductController,
   rejectProductController,
   uploadProductFileController,
+  uploadProductImagesController,
 };

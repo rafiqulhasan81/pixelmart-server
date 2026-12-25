@@ -7,6 +7,7 @@ import {
   deleteReview,
   getAllReviews,
   adminDeleteReview,
+  getFeaturedReviews,
 } from "./review.service.js";
 
 // নতুন Review তৈরি
@@ -30,6 +31,21 @@ export const getProductReviewsController = async (req, res, next) => {
 
     res.status(200).json({
       success: true,
+      reviews,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Home Page-এর Featured Reviews
+export const getFeaturedReviewsController = async (req, res, next) => {
+  try {
+    const reviews = await getFeaturedReviews();
+
+    res.status(200).json({
+      success: true,
+      totalReviews: reviews.length,
       reviews,
     });
   } catch (error) {

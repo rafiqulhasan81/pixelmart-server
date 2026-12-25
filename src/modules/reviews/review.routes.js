@@ -8,6 +8,7 @@ import verifyBuyer from "../../middleware/verifyBuyer.js";
 import {
   createReviewController,
   getProductReviewsController,
+  getFeaturedReviewsController,
   getMyReviewsController,
   updateReviewController,
   deleteReviewController,
@@ -16,6 +17,9 @@ import {
 } from "./review.controller.js";
 
 const router = Router();
+
+// Public: Home Page-এর Featured Reviews
+router.get("/featured", getFeaturedReviewsController);
 
 // Public: একটি Product-এর Review দেখা
 router.get("/product/:productId", getProductReviewsController);

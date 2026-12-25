@@ -11,6 +11,7 @@ import orderRouter from "../modules/orders/order.routes.js";
 import paymentRouter from "../modules/payments/payment.routes.js";
 import reviewRoutes from "../modules/reviews/review.routes.js";
 import adminOrderRouter from "../modules/orders/adminOrder.routes.js";
+import publicCreatorRouter from "../modules/users/publicCreator.routes.js";
 
 import {
   sellerProductRouter,
@@ -22,15 +23,30 @@ import publicProductRouter from "../modules/products/publicProduct.routes.js";
 const app = express();
 
 // ==========================================
-// Middleware
+// CORS Configuration
 // ==========================================
+
+const allowedOrigins = [
+  "http://localhost:3000",
+  "https://pixelmart-sooty.vercel.app",
+];
 
 app.use(
   cors({
-    origin: "http://localhost:3000",
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.includes(origin)) {
+        callback(null, true);
+      } else {
+        callback(new Error("Not allowed by CORS"));
+      }
+    },
     credentials: true,
   })
 );
+
+// ==========================================
+// Middleware
+// ==========================================
 
 // JSON request data
 app.use(express.json());
@@ -48,9 +64,15 @@ app.use("/api/seller-applications", sellerApplicationRoutes);
 // Public Product Details
 app.use("/api/public/product-details", productDetailsRouter);
 
+// Public Creators
+app.use("/api/public/creators", publicCreatorRouter);
+
 // Orders
 app.use("/api/orders", orderRouter);
+
+// Reviews
 app.use("/api/reviews", reviewRoutes);
+
 // Admin Orders
 app.use("/api/admin/orders", adminOrderRouter);
 
