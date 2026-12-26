@@ -1,7 +1,9 @@
 
 import express from "express";
 import cors from "cors";
+import { toNodeHandler } from "better-auth/node";
 
+import { auth } from "../config/auth.js";
 import verifyToken from "../middleware/verifyToken.js";
 
 import userRoutes from "../modules/users/user.routes.js";
@@ -45,13 +47,17 @@ app.use(
 );
 
 // ==========================================
+// Better Auth Handler
+// ==========================================
+
+// Better Auth handler must come before body parsers.
+app.all("/api/auth/*splat", toNodeHandler(auth));
+
+// ==========================================
 // Middleware
 // ==========================================
 
-// JSON request data
 app.use(express.json());
-
-// Form data from SSLCommerz callbacks and IPN
 app.use(express.urlencoded({ extended: true }));
 
 // ==========================================
