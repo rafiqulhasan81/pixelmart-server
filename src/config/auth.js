@@ -9,17 +9,42 @@ import env from "./env.js";
 const db = client.db();
 
 export const auth = betterAuth({
+  // ==========================================
+  // Database Configuration
+  // ==========================================
+
   database: mongodbAdapter(db, {
     client,
   }),
+
+  // ==========================================
+  // Authentication Configuration
+  // ==========================================
 
   secret: env.BETTER_AUTH_SECRET,
 
   baseURL: env.BETTER_AUTH_URL,
 
+  // ==========================================
+  // Trusted Origins
+  // ==========================================
+
+  trustedOrigins: [
+    "https://pixelmart-sooty.vercel.app",
+    "http://localhost:3000",
+  ],
+
+  // ==========================================
+  // Email and Password Authentication
+  // ==========================================
+
   emailAndPassword: {
     enabled: true,
   },
+
+  // ==========================================
+  // Additional User Fields
+  // ==========================================
 
   user: {
     additionalFields: {
@@ -50,5 +75,9 @@ export const auth = betterAuth({
     },
   },
 });
+
+// ==========================================
+// Export
+// ==========================================
 
 export { fromNodeHeaders };
