@@ -11,7 +11,7 @@ const verifyToken = async (req, res, next) => {
     if (!session || !session.user) {
       return res.status(401).json({
         success: false,
-        message: "Unauthorized! Please login first.",
+        message: "Unauthorized! veryfied token Please login first.",
       });
     }
 
