@@ -6,6 +6,7 @@ const verifyToken = async (req, res, next) => {
     const session = await auth.api.getSession({
       headers: fromNodeHeaders(req.headers),
     });
+    console.log(session);
 
     if (!session || !session.user) {
       return res.status(401).json({

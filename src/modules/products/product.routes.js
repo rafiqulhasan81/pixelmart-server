@@ -26,7 +26,7 @@ import {
 
 const sellerProductRouter = Router();
 
-// sellerProductRouter.use(verifyToken, verifySeller);
+sellerProductRouter.use(verifyToken, verifySeller);
 
 // Create Product
 sellerProductRouter.post(
