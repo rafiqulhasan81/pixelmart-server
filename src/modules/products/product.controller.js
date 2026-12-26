@@ -524,6 +524,14 @@ const uploadProductImagesController = async (req, res) => {
       });
     }
 
+
+    console.log("Total received image files:", req.files.length);
+
+console.log(
+  "Received image names:",
+  req.files.map((file) => file.originalname)
+);
+
     const result = await uploadProductImages(
       req.files,
       req.user.id,
