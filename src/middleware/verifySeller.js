@@ -7,7 +7,7 @@ const verifySeller = (req, res, next) => {
     });
   }
 
-  console.log(req.user);
+  // console.log(req.user);
 
   if (req.user.role !== "seller") {
     return res.status(403).json({
