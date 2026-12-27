@@ -2,33 +2,41 @@ import { client } from "../config/database.js";
 
 const verifyToken = async (req, res, next) => {
   try {
-    const authorization = req.headers.authorization;
+    const token = req.headers.authorization?.split(" ")[1];
 
-    if (!authorization?.startsWith("Bearer ")) {
+    if (!token) {
       return res.status(401).json({
         success: false,
-        message: "Authentication token required.",
+        message: "Token missing",
       });
     }
-
-    const token = authorization.split(" ")[1];
 
     const db = client.db();
 
-    // Find session using token
-    const session = await db.collection("session").findOne({
-      token,
-      expiresAt: { $gt: new Date() },
-    });
-    
+    console.log("Database:", db.databaseName);
+
+    const sessionCollection = db.collection("session");
+
+    const session = await sessionCollection.findOne({ token });
+
+    console.log("Session found:", !!session);
+
     if (!session) {
       return res.status(401).json({
         success: false,
-        message: "Invalid or expired session.",
+        message: "Session not found in database",
       });
     }
 
-    // Find associated user
+    console.log("Session expired:", session.expiresAt < new Date());
+
+    if (session.expiresAt <= new Date()) {
+      return res.status(401).json({
+        success: false,
+        message: "Session expired",
+      });
+    }
+
     const user = await db.collection("user").findOne({
       _id: session.userId,
     });
@@ -36,19 +44,19 @@ const verifyToken = async (req, res, next) => {
     if (!user) {
       return res.status(401).json({
         success: false,
-        message: "User not found.",
+        message: "User not found",
       });
     }
 
     req.user = user;
-
     next();
+
   } catch (error) {
     console.error("Authentication Error:", error);
 
     return res.status(500).json({
       success: false,
-      message: "Authentication failed.",
+      message: "Authentication failed",
     });
   }
 };
