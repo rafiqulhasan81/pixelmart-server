@@ -34,13 +34,13 @@ const allowedOrigins = [
   "https://pixelmart-sooty.vercel.app",
 ];
 
-app.use(
-  cors({
-    origin:"*",
-    credentials: true,
-  })
-);
 
+app.use(cors({
+  origin: "*",
+  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization"],
+  credentials: true,
+}))
 // ==========================================
 // Better Auth Handler
 // ==========================================
