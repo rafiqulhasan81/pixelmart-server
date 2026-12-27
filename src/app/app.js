@@ -14,6 +14,7 @@ import paymentRouter from "../modules/payments/payment.routes.js";
 import reviewRoutes from "../modules/reviews/review.routes.js";
 import adminOrderRouter from "../modules/orders/adminOrder.routes.js";
 import publicCreatorRouter from "../modules/users/publicCreator.routes.js";
+import sellerOrderRouter from "../modules/orders/sellerOrder.routes.js";
 
 import {
   sellerProductRouter,
@@ -69,6 +70,9 @@ app.use("/api/seller-applications", sellerApplicationRoutes);
 
 // Public Product Details
 app.use("/api/public/product-details", productDetailsRouter);
+
+
+app.use("/api/seller", sellerOrderRouter);
 
 // Public Creators
 app.use("/api/public/creators", publicCreatorRouter);
