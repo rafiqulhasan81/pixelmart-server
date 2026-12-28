@@ -19,11 +19,17 @@ const initiatePayment = async (buyer, orderId) => {
     throw new Error("Payment gateway configuration is missing.");
   }
 
-  if (!buyer.name || !buyer.email || !buyer.phone) {
-    throw new Error(
-      "Please update your name, email and phone number before payment."
-    );
-  }
+  // if (!buyer.name || !buyer.email || !buyer.phone) {
+  //   throw new Error(
+  //     "Please update your name, email and phone number before payment."
+  //   );
+  // }
+
+  if (!buyer.name || !buyer.email) {
+  throw new Error(
+    "Please update your name and email before payment."
+  );
+}
 
   const db = getDB();
   const ordersCollection = db.collection("orders");
@@ -63,7 +69,8 @@ const initiatePayment = async (buyer, orderId) => {
     cus_add1: buyer.address || "Not provided",
     cus_city: buyer.city || "Chattogram",
     cus_country: "Bangladesh",
-    cus_phone: buyer.phone,
+    // cus_phone: buyer.phone,
+    cus_phone: buyer.phone || "01700000000",
 
     shipping_method: "NO",
     product_name: order.productTitle,

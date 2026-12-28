@@ -245,12 +245,13 @@ export const adminDeleteReview = async (reviewId) => {
 export const getFeaturedReviews = async () => {
   const db = getDB();
 
-  return db
+  const reviews = await db
     .collection("reviews")
     .find(
       {},
       {
         projection: {
+          buyerId: 1,
           reviewerName: 1,
           productTitle: 1,
           rating: 1,
@@ -262,4 +263,40 @@ export const getFeaturedReviews = async () => {
     .sort({ createdAt: -1 })
     .limit(4)
     .toArray();
+
+  if (reviews.length === 0) {
+    return [];
+  }
+
+  // Review cards on the homepage show the buyer's current profile picture.
+  const buyerIds = [
+    ...new Set(
+      reviews
+        .map((review) => String(review.buyerId || ""))
+        .filter((id) => ObjectId.isValid(id))
+    ),
+  ].map((id) => new ObjectId(id));
+
+  const buyers =
+    buyerIds.length > 0
+      ? await db
+          .collection("user")
+          .find(
+            { _id: { $in: buyerIds } },
+            { projection: { image: 1 } }
+          )
+          .toArray()
+      : [];
+
+  const avatarMap = new Map(
+    buyers.map((buyer) => [
+      buyer._id.toString(),
+      buyer.image || "",
+    ])
+  );
+
+  return reviews.map(({ buyerId, ...review }) => ({
+    ...review,
+    reviewerImage: avatarMap.get(String(buyerId)) || "",
+  }));
 };

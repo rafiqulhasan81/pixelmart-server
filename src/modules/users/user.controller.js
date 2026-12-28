@@ -2,6 +2,7 @@
 import {
   getAllUsers,
   updateMyProfile,
+  updateMyAvatar,
 } from "./user.service.js";
 
 // Get All Users (Admin)
@@ -92,7 +93,48 @@ const updateMyProfileController = async (req, res) => {
   }
 };
 
+// Update Own Profile Picture
+const updateMyAvatarController = async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({
+        success: false,
+        message: "Profile picture is required.",
+      });
+    }
+
+    const updatedAvatar = await updateMyAvatar(req.user.id, req.file);
+
+    return res.status(200).json({
+      success: true,
+      message: "Profile picture updated successfully.",
+      image: updatedAvatar.image,
+    });
+  } catch (error) {
+    console.error("Update Avatar Error:", error);
+
+    const knownErrors = {
+      "Invalid user ID.": 400,
+      "User not found.": 404,
+      "Profile picture is required.": 400,
+      "Only JPG, JPEG, PNG and WebP images are allowed.": 400,
+      "Invalid image MIME type.": 400,
+      "Profile picture must be 5 MB or smaller.": 400,
+      "Profile picture upload failed.": 502,
+      "Supabase image storage configuration is missing.": 500,
+    };
+
+    return res.status(knownErrors[error.message] || 500).json({
+      success: false,
+      message: knownErrors[error.message]
+        ? error.message
+        : "Failed to update profile picture.",
+    });
+  }
+};
+
 export {
   getAllUsersController,
   updateMyProfileController,
+  updateMyAvatarController,
 };
